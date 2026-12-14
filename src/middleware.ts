@@ -1,10 +1,17 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { OPERATOR_COOKIE, verifyOperator } from "@/lib/auth";
 
 export const DEVICE_COOKIE = "cx_did";
 const YEAR = 60 * 60 * 24 * 365;
 
-/** Gives every browser an anonymous device id on its first page visit. */
-export function middleware(req: NextRequest) {
+/** Guards the operator area, and gives every student browser an anonymous device id on its first visit. */
+export async function middleware(req: NextRequest) {
+  const path = req.nextUrl.pathname;
+  if (path.startsWith("/operator") && path !== "/operator/login") {
+    const ok = await verifyOperator(req.cookies.get(OPERATOR_COOKIE)?.value, process.env.SESSION_SECRET ?? "");
+    if (!ok) return NextResponse.redirect(new URL("/operator/login", req.url));
+    return NextResponse.next();
+  }
   if (req.cookies.get(DEVICE_COOKIE)) return NextResponse.next();
   const id = crypto.randomUUID();
   const headers = new Headers(req.headers);
