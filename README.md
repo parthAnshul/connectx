@@ -42,12 +42,10 @@ Campus name, hours (8 AM to 11 PM), freshness thresholds (30 min / 2 h), check-i
 
 ## Put it online (free tiers)
 
-1. **Supabase**: create a project. In Project Settings → Database, copy the connection string for the **transaction pooler** (port 6543). That is `DATABASE_URL`.
-2. Run the migration and seed once against it from your computer:
-   `DATABASE_URL="<that string>" npm run db:migrate && DATABASE_URL="<that string>" npm run db:seed`
-3. **GitHub**: push this folder to a private repository.
-4. **Vercel**: import the repository, add the four env vars above (`PUBLIC_BASE_URL` = the Vercel address), deploy.
-5. Open `/operator`, sign in, replace the sample rooms with the real ones, then **Print QR codes** and stick each card on its door.
+1. **Supabase**: create a project. Click **Connect** and copy the **Transaction pooler** connection string (port 6543), with your database password filled in. That is `DATABASE_URL`.
+2. **GitHub**: put this code in a private repository.
+3. **Vercel**: import the repository and add the four env vars above (`PUBLIC_BASE_URL` = the address Vercel gives you, for example `https://connectx-xyz.vercel.app`). Deploy. Vercel runs `npm run vercel-build`, which creates the tables and sample rooms in Supabase before building, so no terminal is needed.
+4. Open `/operator`, sign in, replace the sample rooms with the real ones, then **Print QR codes** and stick each card on its door.
 
 If a printed QR code leaks (for example someone shares a photo of it), press **New QR code** for that room and print a new card. The old one stops working for check-in.
 
