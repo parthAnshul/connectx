@@ -35,7 +35,7 @@ export function RoomCardView({ r, onClick }: { r: RoomCard; onClick?: () => void
   );
 }
 
-export default function RoomList({ initial, deviceId }: { initial: RoomsPayload; deviceId: string | null }) {
+export default function RoomList({ initial, shareRef }: { initial: RoomsPayload; shareRef: string | null }) {
   const [data, setData] = useState(initial);
   const [at, setAt] = useState<string>("now");
   const [minSeats, setMinSeats] = useState(1);
@@ -79,7 +79,7 @@ export default function RoomList({ initial, deviceId }: { initial: RoomsPayload;
         .slice(0, 3);
 
   async function share() {
-    const url = `${window.location.origin}/?ref=${encodeURIComponent(deviceId ?? "")}`;
+    const url = `${window.location.origin}/?ref=${encodeURIComponent(shareRef ?? "")}`;
     track("share_click");
     try {
       if (navigator.share) await navigator.share({ title: "ConnectX", text: "See which rooms are free right now", url });

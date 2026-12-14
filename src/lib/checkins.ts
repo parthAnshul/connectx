@@ -10,6 +10,8 @@ export type ActionResult = { ok: true } | { ok: false; error: string };
 type RoomsChecked = "0" | "1" | "2+";
 
 const MS_MIN = 60_000;
+// How far past `now` to look for events written by requests that won the lock first (clock skew between instances).
+const LOCK_SKEW_MS = 5 * 60_000;
 const fail = (error: string): { ok: false; error: string } => ({ ok: false, error });
 
 export const ERR = {
@@ -38,11 +40,18 @@ function checkEnd(endsAt: Date, now: Date, s: Settings): Date | string {
   return clamped;
 }
 
+/**
+ * Locks the room row, then reads its status. `now` was taken before the lock, so a check-in
+ * committed while we waited can carry a later timestamp: judge (and write) as of the latest of the two.
+ */
 async function lockedRoomStatus(tx: Query & Pick<Db, "execute">, roomId: string, now: Date, s: Settings) {
   await tx.execute(sql`select id from rooms where id = ${roomId} for update`);
   const [room] = await tx.select().from(rooms).where(eq(rooms.id, roomId));
   if (!room) return null;
-  return viewOf(room, await loadEvents(tx, [roomId], now), now, now, s);
+  const events = await loadEvents(tx, [roomId], new Date(now.getTime() + LOCK_SKEW_MS));
+  const latest = events.reduce((m, e) => Math.max(m, e.createdAt.getTime()), now.getTime());
+  const asOf = new Date(latest);
+  return { ...viewOf(room, events, asOf, asOf, s), asOf };
 }
 
 export async function checkIn(
@@ -61,19 +70,19 @@ export async function checkIn(
     if (free <= 0) return fail(ERR.full);
     if (!Number.isInteger(input.groupSize) || input.groupSize < 1) return fail(ERR.groupSize);
     if (input.groupSize > free) return fail(`Only ${free} ${free === 1 ? "seat" : "seats"} left.`);
-    const end = checkEnd(input.endsAt, now, s);
+    const end = checkEnd(input.endsAt, v.asOf, s);
     if (typeof end === "string") return fail(end);
     const [row] = await tx
       .insert(statusEvents)
       .values({
         roomId: input.roomId,
         kind: "check_in",
-        startsAt: now,
+        startsAt: v.asOf,
         endsAt: end,
         groupSize: input.groupSize,
         roomsChecked: input.roomsChecked ?? null,
         deviceId: input.deviceId,
-        createdAt: now,
+        createdAt: v.asOf,
       })
       .returning({ id: statusEvents.id });
     return { ok: true as const, checkinId: row.id };

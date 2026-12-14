@@ -14,8 +14,11 @@ export function getDb(): Db {
   if (url) {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const postgres = require("postgres");
-    cached = drizzlePg(postgres(url, { prepare: false }), { schema }) as unknown as Db;
+    cached = drizzlePg(postgres(url, { prepare: false, max: 1, idle_timeout: 20 }), { schema }) as unknown as Db;
   } else {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("DATABASE_URL is not set. Add your Supabase connection string in the hosting settings.");
+    }
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { PGlite } = require("@electric-sql/pglite");
     cached = drizzleLite(new PGlite("./.pglite"), { schema }) as unknown as Db;

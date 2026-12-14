@@ -18,6 +18,7 @@ export type RoomPageModel =
       headline: string;
       note: string;
       doorMode: boolean;
+      badCode: boolean;
       code: string | null;
       mine: ActiveCheckin | null;
       freeSeats: number;
@@ -61,6 +62,7 @@ export async function roomPageModel(
     headline: d.headline,
     note: d.note,
     doorMode,
+    badCode: !!code && !doorMode,
     code: doorMode ? code : null,
     mine,
     freeSeats,

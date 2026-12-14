@@ -3,6 +3,7 @@ import { getDb } from "@/db/client";
 import { getDeviceId } from "@/lib/device";
 import { logUsage } from "@/lib/metrics";
 import { roomPageModel } from "@/lib/roomPage";
+import { ERR } from "@/lib/checkins";
 import { formatIst } from "@/lib/time";
 import { CheckInForm, MineControls, ReportEmpty } from "./CheckInForm";
 
@@ -62,7 +63,8 @@ export default async function RoomPage({
 
       {m.doorMode && !m.mine && m.status.state === "full" && <p className="hint">This room is full right now.</p>}
       {m.doorMode && m.status.state === "unavailable" && <p className="hint">This room can&apos;t be used right now.</p>}
-      {!m.doorMode && !m.mine && m.status.state !== "unavailable" && (
+      {m.badCode && <p className="err">{ERR.badCode}</p>}
+      {!m.doorMode && !m.badCode && !m.mine && m.status.state !== "unavailable" && (
         <p className="hint">Scan the QR code on the door to check in.</p>
       )}
 

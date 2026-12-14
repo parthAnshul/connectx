@@ -74,7 +74,8 @@ export async function recordClientUsage(
 ): Promise<boolean> {
   const type = body.type as UsageType;
   if (!CLIENT_TYPES.includes(type)) return false;
-  const ref = typeof body.ref === "string" && body.ref && body.ref !== deviceId ? body.ref.slice(0, 64) : null;
+  const ref =
+    typeof body.ref === "string" && /^[0-9a-f]{16}$/.test(body.ref) && body.ref !== (await referralId(deviceId)) ? body.ref : null;
   if (ref) {
     const seen = await db.select({ id: usageEvents.id }).from(usageEvents).where(eq(usageEvents.deviceId, deviceId)).limit(1);
     const arrived = await db
@@ -88,4 +89,12 @@ export async function recordClientUsage(
   const meta = body.meta && typeof body.meta === "object" ? (body.meta as object) : undefined;
   await logUsage(db, { deviceId, type, roomId, meta });
   return true;
+}
+
+/** Opaque id for share links, so a shared link never reveals the sharer's device id. */
+export async function referralId(deviceId: string, secret: string = process.env.SESSION_SECRET || "connectx-ref"): Promise<string> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(`ref:${deviceId}`)));
+  return Array.from(sig.slice(0, 8), (b) => b.toString(16).padStart(2, "0")).join("");
 }
