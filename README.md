@@ -1,36 +1,56 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ConnectX
 
-## Getting Started
+Live room status for one campus. Students open a link (no login) to see which meeting rooms are free and how many seats are taken. Groups check in by scanning the QR code on the room's door. An operator (admin) adds rooms and amenities, corrects any room, prints QR codes and watches the pilot numbers.
 
-First, run the development server:
+Design: `docs/superpowers/specs/2026-12-14-connectx-mvp-design.md`. Plan: `docs/superpowers/plans/2026-12-14-connectx-mvp.md`.
+
+## Pages
+
+| Path | Who | What |
+| --- | --- | --- |
+| `/` | Students | Room list with seat counts, time picker (next 4 h), filters, Share |
+| `/r/<room id>?c=<code>` | Students at the door | Room page with check-in, extend, "We're leaving", "This room is actually empty" |
+| `/r/<room id>` | Anyone | Same page, view only |
+| `/operator` | Operator | Rooms, set status, add/edit/retire rooms, new QR code |
+| `/operator/qr` | Operator | Printable QR cards (one per room) |
+| `/operator/metrics` | Operator | Gate 1 pilot numbers + CSV download |
+
+## Run it locally
+
+Needs Node 20 or newer. No database server needed: without `DATABASE_URL` the app uses a local PGlite database in `./.pglite`.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local      # then set OPERATOR_PASSWORD and SESSION_SECRET
+npm run db:migrate
+npm run db:seed                 # 5 sample rooms; replace them from /operator
+npm run dev                     # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`npm test` runs the test suite (in-memory database, no setup).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Settings
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Env var | Meaning |
+| --- | --- |
+| `DATABASE_URL` | Postgres connection string. Empty = local PGlite |
+| `OPERATOR_PASSWORD` | The shared operator password |
+| `SESSION_SECRET` | Long random string used to sign the operator cookie |
+| `PUBLIC_BASE_URL` | The site's public address, used inside the QR codes (for example `https://connectx.vercel.app`) |
 
-## Learn More
+Campus name, hours (8 AM to 11 PM), freshness thresholds (30 min / 2 h), check-in length (15 min to 3 h) and the near-term window (4 h) live in the `settings` table.
 
-To learn more about Next.js, take a look at the following resources:
+## Put it online (free tiers)
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. **Supabase**: create a project. In Project Settings → Database, copy the connection string for the **transaction pooler** (port 6543). That is `DATABASE_URL`.
+2. Run the migration and seed once against it from your computer:
+   `DATABASE_URL="<that string>" npm run db:migrate && DATABASE_URL="<that string>" npm run db:seed`
+3. **GitHub**: push this folder to a private repository.
+4. **Vercel**: import the repository, add the four env vars above (`PUBLIC_BASE_URL` = the Vercel address), deploy.
+5. Open `/operator`, sign in, replace the sample rooms with the real ones, then **Print QR codes** and stick each card on its door.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+If a printed QR code leaks (for example someone shares a photo of it), press **New QR code** for that room and print a new card. The old one stops working for check-in.
 
-## Deploy on Vercel
+## How status works
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Everything is derived from an append-only `status_events` table: check-ins, check-outs, extensions, "actually empty" reports and operator settings. Seats taken = the sum of active check-ins' group sizes. Unavailable beats occupied; with no recent events a room shows "may be out of date" after 30 min and "Status unknown" after 2 h.

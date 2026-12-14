@@ -5,7 +5,7 @@ import type { Db } from "@/db/client";
 import { rooms, statusEvents } from "@/db/schema";
 import { seed } from "@/db/seed";
 import { checkIn, checkOut, extend, operatorSet, regenerateCode, reportEmpty } from "@/lib/checkins";
-import { getRoomView, listRoomsWithStatus } from "@/lib/rooms";
+import { getRoomView } from "@/lib/rooms";
 import { ist, min } from "./fixtures";
 
 const NOW = ist("15:00");
