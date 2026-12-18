@@ -13,7 +13,8 @@ export function getDb(): Db {
   const url = process.env.DATABASE_URL;
   if (url) {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const postgres = require("postgres");
+    const pgMod = require("postgres");
+    const postgres = typeof pgMod === "function" ? pgMod : pgMod.default;
     cached = drizzlePg(postgres(url, { prepare: false, max: 1, idle_timeout: 20 }), { schema }) as unknown as Db;
   } else {
     if (process.env.NODE_ENV === "production") {
